@@ -4,12 +4,12 @@
   "private": true,
   "engines": { "node": ">=22.12" },
   "scripts": {
-    "dev": "node scripts\\next-server.mjs dev",
+    "dev": "node scripts/next-server.mjs dev",
     "build": "next build",
-    "start": "node scripts\\next-server.mjs start",
+    "start": "node scripts/next-server.mjs start",
     "lint": "eslint .",
     "test": "vitest run",
-    "account:recover": "node --env-file=.env scripts\\recover-account.mjs",
+    "account:recover": "node --env-file=.env scripts/recover-account.mjs",
     "db:generate": "prisma generate",
     "db:push": "prisma db push"
   },

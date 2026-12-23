@@ -8,6 +8,7 @@ The application uses **Microsoft SQL Server, not PostgreSQL**. It is an incremen
 
 - [Technology and requirements](#technology-and-requirements)
 - [Local setup on Windows](#local-setup-on-windows)
+- [Render deployment](#render-deployment)
 - [Updating an existing installation](#updating-an-existing-installation)
 - [Application guide](#application-guide)
 - [Billing rules](#billing-rules)
@@ -202,6 +203,30 @@ An HTTP response verifies the web server, not the database or billing workflows.
 9. In **Settings**, enroll recovery questions before you need password recovery.
 
 There are no default credentials or seeded tenants. Create your own account and records.
+
+## Render deployment
+
+The npm launcher paths use forward slashes, which Node accepts on Windows and Linux. Do not replace them with unquoted Windows backslashes: Linux shells strip the backslash in `scripts\next-server.mjs`, producing `scriptsnext-server.mjs` and `MODULE_NOT_FOUND`.
+
+For a Render Node web service using the project folder as its root directory:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm ci --include=dev && npm run db:generate && npm run build` |
+| Start command | `npm start -- --hostname 0.0.0.0 --port "$PORT"` |
+| Runtime | A supported Node.js version; Node 24 LTS is recommended |
+| Health check path | `/login` (checks HTTP readiness, not database availability) |
+
+Set private environment variables in Render rather than uploading `.env`:
+
+- `DATABASE_URL`: a SQL Server/Azure SQL database reachable securely from the Render service. Your Windows PC's `localhost` or `.\SQLEXPRESS` is **not** accessible as Render's localhost. Use a trusted TLS certificate and an appropriate secure network connection; do not expose your local SQL Server publicly.
+- `NEXTAUTH_SECRET`: a strong private authentication secret.
+- `NEXTAUTH_URL`: the service's actual HTTPS origin, such as `https://your-service.onrender.com`.
+- Optional `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: configure Google's authorized callback as `https://your-service.onrender.com/api/auth/callback/google`.
+
+The database must already have the reviewed current schema. Prisma Client generation does not create or migrate tables. Do not run local-only recovery commands or blindly apply additive SQL scripts during deployment.
+
+Deploy the updated project, including `package.json` and `scripts/next-server.mjs`, then redeploy/rebuild in Render. These settings fix launcher and network binding issues; they do not replace the [production-readiness work](#before-production) described below.
 
 ## Updating an existing installation
 
