@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid()) @db.VarChar(30)
+  name         String     @db.NVarChar(100)
+  email        String     @unique @db.VarChar(254)
+  passwordHash String?    @db.VarChar(100)
+  recoveryAnswer1Hash String? @db.VarChar(100)
+  recoveryAnswer2Hash String? @db.VarChar(100)
+  authVersion  Int        @default(0)
+  currency     String     @default("INR") @db.VarChar(3)
+  createdAt    DateTime   @default(now())
+  properties   Property[]
+  tenants      Tenant[]
+  leases       Lease[]
+  invoices     Invoice[]
+  expenses     Expense[]
+  googleAccount GoogleAccount?
+}
+
+model GoogleAccount {
+  id     String @id @db.VarChar(255)
+  userId String @unique @db.VarChar(30)
+  user   User   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model RecoveryLimit {
+  key       String   @id @db.VarChar(64)
+  attempts  Int
+  expiresAt DateTime
+}
+
+model Property {
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  ownerId   String    @db.VarChar(30)
+  name      String    @db.NVarChar(150)
+  address   String    @db.NVarChar(500)
+  type      String    @db.NVarChar(50)
+  createdAt DateTime  @default(now())
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  units     Unit[]
+  expenses  Expense[]
+
+  @@index([ownerId])
+}
+
+model Unit {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  propertyId String   @db.VarChar(30)
+  name       String   @db.NVarChar(100)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leases     Lease[]
+
+  @@unique([propertyId, name])
+}
+
+model Tenant {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  ownerId   String   @db.VarChar(30)
+  name      String   @db.NVarChar(150)
+  email     String?  @db.VarChar(254)
+  phone     String?  @db.NVarChar(50)
+  dueDay    Int?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leases    Lease[]
+
+  @@index([ownerId])
+}
+
+model Lease {
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  ownerId    String    @db.VarChar(30)
+  tenantId   String    @db.VarChar(30)
+  unitId     String    @db.VarChar(30)
+  startDate  DateTime  @db.Date
+  endDate    DateTime  @db.Date
+  monthlyRent Decimal  @db.Decimal(19, 2)
+  dueDay     Int
+  createdAt  DateTime  @default(now())
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  unit       Unit      @relation(fields: [unitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoices   Invoice[]
+
+  @@index([ownerId])
+  @@index([unitId, startDate, endDate])
+}
+
+model AutomationState {
+  name              String   @id @db.VarChar(50)
+  enabledAt         DateTime
+  backfillCompleted Boolean  @default(false)
+}
+
+model Invoice {
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  ownerId    String    @db.VarChar(30)
+  leaseId    String    @db.VarChar(30)
+  period     String    @db.VarChar(7)
+  dueDate    DateTime  @db.Date
+  amount     Decimal   @db.Decimal(19, 2)
+  electricityUnits Int @default(0)
+  electricityPreviousReading Int?
+  electricityCurrentReading Int?
+  createdAt  DateTime  @default(now())
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lease      Lease     @relation(fields: [leaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payments   Payment[]
+
+  @@unique([leaseId, period])
+  @@index([ownerId])
+}
+
+model Payment {
+  id        String   @id @default(cuid()) @db.VarChar(30)
+  invoiceId String   @db.VarChar(30)
+  amount    Decimal  @db.Decimal(19, 2)
+  paidAt    DateTime @db.Date
+  method    String   @db.NVarChar(50)
+  createdAt DateTime @default(now())
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([invoiceId])
+}
+
+model Expense {
+  id         String   @id @default(cuid()) @db.VarChar(30)
+  ownerId    String   @db.VarChar(30)
+  propertyId String   @db.VarChar(30)
+  category   String   @db.NVarChar(50)
+  amount     Decimal  @db.Decimal(19, 2)
+  date       DateTime @db.Date
+  note       String?  @db.NVarChar(500)
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([ownerId, date])
+}

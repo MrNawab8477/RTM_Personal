@@ -1,0 +1,17 @@
+BEGIN TRY
+  BEGIN TRAN;
+  ALTER TABLE [dbo].[User] ALTER COLUMN [passwordHash] VARCHAR(100) NULL;
+  CREATE TABLE [dbo].[GoogleAccount] (
+    [id] VARCHAR(255) NOT NULL,
+    [userId] VARCHAR(30) NOT NULL,
+    CONSTRAINT [GoogleAccount_pkey] PRIMARY KEY CLUSTERED ([id]),
+    CONSTRAINT [GoogleAccount_userId_key] UNIQUE NONCLUSTERED ([userId]),
+    CONSTRAINT [GoogleAccount_userId_fkey] FOREIGN KEY ([userId])
+      REFERENCES [dbo].[User] ([id]) ON DELETE NO ACTION ON UPDATE NO ACTION
+  );
+  COMMIT TRAN;
+END TRY
+BEGIN CATCH
+  IF @@TRANCOUNT > 0 ROLLBACK TRAN;
+  THROW;
+END CATCH;
