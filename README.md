@@ -2,12 +2,12 @@
 
 RentEase is a local landlord and shared-PG management web application. Manage properties, units, tenants, leases, monthly rent invoices, electricity readings, payments and expenses from one landlord-scoped workspace.
 
-The application uses **Microsoft SQL Server, not PostgreSQL**. It is an incremental implementation intended for local use, not a production-ready implementation of every property-management feature.
+The application uses PostgreSQL through Prisma. Changing an existing SQL Server installation to PostgreSQL requires a separate data migration; this project does not transfer existing records between database engines.
 
 ## Contents
 
 - [Technology and requirements](#technology-and-requirements)
-- [Local setup on Windows](#local-setup-on-windows)
+- [Local setup](#local-setup)
 - [Render deployment](#render-deployment)
 - [Updating an existing installation](#updating-an-existing-installation)
 - [Application guide](#application-guide)
@@ -25,7 +25,7 @@ The application uses **Microsoft SQL Server, not PostgreSQL**. It is an incremen
 | Web framework | Next.js 16.5.1, App Router |
 | UI | React 19, TypeScript, Tailwind CSS 4 and shared CSS |
 | Authentication | NextAuth 4, email/password credentials, optional Google OAuth and JWT sessions |
-| Database | Microsoft SQL Server through Prisma 6.19.3 |
+| Database | PostgreSQL through Prisma 6.19.3 |
 | Financial arithmetic | Prisma Decimal; database amounts use `Decimal(19, 2)` |
 | Invoice PDFs | pdfmake 0.3.16 with locally bundled fonts |
 | Tests | Vitest |
@@ -34,102 +34,51 @@ The application uses **Microsoft SQL Server, not PostgreSQL**. It is an incremen
 For local setup, install:
 
 - A supported Node.js runtime and npm.
-- SQL Server or SQL Server Express.
-- SQL Server Configuration Manager to configure TCP/IP.
-- SQL Server Management Studio (SSMS), or `sqlcmd`, to create the database and inspect SQL Server.
+- PostgreSQL 14 or later and a dedicated empty database for a fresh installation.
+- A PostgreSQL client such as `psql` is useful for database administration.
 
 Internet access is needed to install npm dependencies and to use optional Google sign-in. Email/password authentication and billing use the local application/database. No email-delivery service, cloud database, external image service or remote font downloads are required. PDFs are generated locally.
 
-## Local setup on Windows
+## Local setup
 
-Run the commands below in **PowerShell**, from the application folder. Replace sample paths, server names and ports with your own values.
+Run commands from the application folder. Replace sample paths and PostgreSQL credentials with your own values.
 
-### 1. Select Node.js and open the project
+### 1. Install Node.js and PostgreSQL
 
-```powershell
-Set-Location 'C:\path\to\RTM_Personal'
+```sh
+cd /path/to/RTM_Personal
 node --version
-npm.cmd --version
+npm --version
 ```
 
-On the current development machine, Node 24 is installed at `C:\nvm4w\v24.19.0`. If the terminal is using an older runtime:
+Use Node.js 22.12 or later. Install PostgreSQL with your operating system's package manager or the official installer, then start the PostgreSQL service.
 
-```powershell
-$env:PATH = 'C:\nvm4w\v24.19.0;' + $env:PATH
-node --version
-npm.cmd --version
+### 2. Create a dedicated database
+
+Create a new, empty database named `rentease` using `createdb` or your PostgreSQL administration tool. Do not point schema-creation commands at a shared or production database during initial setup.
+
+### 3. Configure environment variables
+
+Copy the template into the development and Prisma CLI environment files, then replace the database username and password:
+
+```sh
+cp .env.example .env.development
+cp .env.development .env
 ```
 
-This changes the current terminal only. Repeat it in new terminals; do not change a shared machine's global runtime just for this application. Use `npm.cmd` rather than `npm` if PowerShell blocks `npm.ps1`.
+Next.js loads `.env.development` when running `npm run dev`. Prisma CLI commands and the local account-recovery command load `.env`, so keep both files synchronized. Both files are ignored by Git.
 
-### 2. Configure SQL Server
-
-1. Start the SQL Server service for your chosen instance.
-2. In SQL Server Configuration Manager, open **SQL Server Network Configuration > Protocols for your instance**.
-3. Enable **TCP/IP**. Review the enabled IP addresses and the **IPAll** port settings.
-4. Restart that SQL Server instance after changing its networking settings. Coordinate restarts if other applications use it.
-5. Determine its actual listening TCP port from Configuration Manager or the SQL Server startup/error log in SSMS. Do not assume it is `1433`.
-
-A named instance can work through shared memory in SSMS or `sqlcmd` while still being unavailable to Prisma over TCP. The application connection string specifies a host and TCP port.
-
-**Previously validated development-machine configuration:**
-
-- Instance: `.\SQLEXPRESS`
-- Authentication: Windows integrated authentication
-- TCP port: `58010`
-
-Verify these values before using them on your machine. Dynamic ports can change after an instance restart. A fixed port is an optional administrator-managed choice, not an application requirement.
-
-### 3. Create a dedicated database
-
-Use a **new, dedicated** database for a fresh installation. Do not point schema-creation commands at a shared database.
-
-In SSMS, connect to your instance and create a database named `RentEase`, or use this example **only if that database does not already exist**:
-
-```powershell
-sqlcmd -S '.\SQLEXPRESS' -E -C -b -Q "CREATE DATABASE [RentEase];"
-```
-
-The database-creation identity needs appropriate SQL Server permissions. The identity used for initial schema setup needs permission to create tables and indexes in this dedicated database; the running application needs access to read and write its tables.
-
-- **Windows authentication:** run the application under a Windows account with access to the database. A successful connection from an administrator's terminal does not prove that another account can connect.
-- **SQL Server authentication:** configure SQL Server authentication and a dedicated login with access to this database. Do not use an administrator login as the application's routine identity.
-
-Verify TCP connectivity, replacing the sample port:
-
-```powershell
-$sqlPort = 58010 # Replace with your instance's actual TCP port.
-sqlcmd -S "tcp:localhost,$sqlPort" -E -C -b -d RentEase -Q "SELECT DB_NAME() AS DatabaseName, @@SERVERNAME AS ServerName;"
-Test-NetConnection -ComputerName localhost -Port $sqlPort
-```
-
-`-E` selects Windows authentication. `-C` trusts the server certificate for this local diagnostic. Use trusted certificates instead of bypassing certificate validation in production.
-
-### 4. Configure environment variables
-
-For a fresh installation, copy [`.env.example`](.env.example) to `.env`. **Do not overwrite an existing `.env` when upgrading.**
-
-```powershell
-Copy-Item -Path .env.example -Destination .env
-```
-
-Edit `.env` with your own values. For Windows authentication:
+The local connection string has this format:
 
 ```dotenv
-DATABASE_URL="sqlserver://localhost:YOUR_PORT;database=RentEase;integratedSecurity=true;encrypt=true;trustServerCertificate=true"
-NEXTAUTH_URL="http://127.0.0.1:3000"
-NEXTAUTH_SECRET="YOUR_LONG_RANDOM_SECRET"
+DATABASE_URL="postgresql://YOUR_USER:YOUR_PASSWORD@localhost:5432/rentease?schema=public"
 ```
 
-Alternatively, for SQL Server authentication, replace the `DATABASE_URL` line:
-
-```dotenv
-DATABASE_URL="sqlserver://localhost:YOUR_PORT;database=RentEase;user=YOUR_USER;password=YOUR_PASSWORD;encrypt=true;trustServerCertificate=true"
-```
+If the password contains reserved URL characters, percent-encode them in the connection URL. Production should use a managed PostgreSQL connection and set variables in the hosting provider, not in a committed file. Required variables are `DATABASE_URL`, `NEXTAUTH_URL` and `NEXTAUTH_SECRET`; Google OAuth variables are optional.
 
 Generate your own authentication secret:
 
-```powershell
+```sh
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
@@ -137,7 +86,7 @@ Copy the output into `NEXTAUTH_SECRET`. Never commit it or share it with diagnos
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | SQL Server host, actual TCP port, database and authentication settings |
+| `DATABASE_URL` | PostgreSQL connection URL, including host, port, database and credentials |
 | `NEXTAUTH_URL` | The application's actual browser origin, including its port |
 | `NEXTAUTH_SECRET` | A private random secret used by authentication |
 | `GOOGLE_CLIENT_ID` | Optional Google OAuth web-client ID; configure together with the secret |
@@ -145,52 +94,52 @@ Copy the output into `NEXTAUTH_SECRET`. Never commit it or share it with diagnos
 
 Use one browser origin consistently. `http://localhost:3000` and `http://127.0.0.1:3000` are different cookie origins. If you prefer `localhost`, change `NEXTAUTH_URL` and use that address consistently.
 
-Connection-string passwords containing reserved characters must be escaped according to [Prisma's SQL Server connection-string documentation](https://www.prisma.io/docs/orm/v6/overview/databases/sql-server#connection-details). The certificate-trust setting above is for local development only.
+See [Prisma's PostgreSQL connection URL documentation](https://www.prisma.io/docs/orm/v6/overview/databases/postgresql#connection-details) for connection-string options.
 
-### 5. Install dependencies and create the schema
+### 4. Install dependencies and create the schema
 
 For a **fresh, empty, dedicated database**:
 
-```powershell
-npm.cmd ci
-npm.cmd run db:generate
-npm.cmd run db:push
+```sh
+npm ci
+npm run db:generate
+npm run db:push
 ```
 
-`npm.cmd ci` installs the versions recorded in the lockfile. `db:generate` generates Prisma Client. `db:push` changes the database schema using [the current Prisma schema](prisma/schema.prisma).
+`npm ci` installs the versions recorded in the lockfile. `db:generate` generates Prisma Client. `db:push` changes the database schema using [the current Prisma schema](prisma/schema.prisma).
 
 **Do not use `db:push`, reset commands or data-loss acceptance flags to upgrade an existing database without reviewing their effects.** Existing installations should follow the next section instead.
 
-Fresh databases created from the current schema already contain the electricity, recovery, automation and Google-account fields. Do not run the legacy additive SQL scripts against them.
+Fresh databases created from the current schema already contain the electricity, recovery, automation and Google-account fields. The SQL files in `prisma/` are legacy SQL Server scripts; do not run them against PostgreSQL.
 
-### 6. Run the application
+### 5. Run the application
 
 Development mode:
 
-```powershell
-npm.cmd run dev -- --hostname 127.0.0.1
+```sh
+npm run dev -- --hostname 127.0.0.1
 ```
 
 Open **http://127.0.0.1:3000**. Development mode rebuilds changes automatically.
 
 For a local production build, stop the development server first:
 
-```powershell
-npm.cmd run build
-npm.cmd start -- --hostname 127.0.0.1
+```sh
+npm run build
+npm start -- --hostname 127.0.0.1
 ```
 
 Keep the start command running. Use **Ctrl+C** in its terminal to stop it. Bind to loopback for local-only use; do not expose this starter publicly.
 
 Readiness check from another terminal:
 
-```powershell
-(Invoke-WebRequest -Uri 'http://127.0.0.1:3000/login' -UseBasicParsing).StatusCode
+```sh
+curl -o /dev/null -s -w "%{http_code}\n" http://127.0.0.1:3000/login
 ```
 
 An HTTP response verifies the web server, not the database or billing workflows. Also sign in and load a database-backed screen.
 
-### 7. Set up your first rental workflow
+### 6. Set up your first rental workflow
 
 1. Register an email/password landlord account, or use **Continue with Google** after [configuring Google OAuth](#google-sign-up-and-sign-in). New Google accounts use INR; for password accounts, choose **INR** if you need electricity billing at the fixed rupee rate.
 2. Add a property and its first unit.
@@ -212,14 +161,14 @@ For a Render Node web service using the project folder as its root directory:
 
 | Setting | Value |
 | --- | --- |
-| Build command | `npm ci --include=dev && npm run db:generate && npm run build` |
+| Build command | `npm ci --include=dev && npm run build` |
 | Start command | `npm start -- --hostname 0.0.0.0 --port "$PORT"` |
 | Runtime | A supported Node.js version; Node 24 LTS is recommended |
 | Health check path | `/login` (checks HTTP readiness, not database availability) |
 
 Set private environment variables in Render rather than uploading `.env`:
 
-- `DATABASE_URL`: a SQL Server/Azure SQL database reachable securely from the Render service. Your Windows PC's `localhost` or `.\SQLEXPRESS` is **not** accessible as Render's localhost. Use a trusted TLS certificate and an appropriate secure network connection; do not expose your local SQL Server publicly.
+- `DATABASE_URL`: a PostgreSQL database reachable securely from the Render service. Your local computer's `localhost` is **not** accessible as Render's localhost. Use a managed database or an appropriately secured network connection; do not expose a local database publicly.
 - `NEXTAUTH_SECRET`: a strong private authentication secret.
 - `NEXTAUTH_URL`: the service's actual HTTPS origin, such as `https://your-service.onrender.com`.
 - Optional `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: configure Google's authorized callback as `https://your-service.onrender.com/api/auth/callback/google`.
@@ -230,39 +179,9 @@ Deploy the updated project, including `package.json` and `scripts/next-server.mj
 
 ## Updating an existing installation
 
-1. Back up the dedicated database and preserve your private environment configuration.
-2. Stop the application's running server before replacing its production build or changing its schema.
-3. Review the current [schema](prisma/schema.prisma) and the additive scripts below. Apply **only scripts for features missing from that database**.
-4. Install the updated locked dependencies with `npm.cmd ci`.
-5. Run `npm.cmd run db:generate`.
-6. Run the appropriate tests, lint and production build.
-7. Restart with `npm.cmd start -- --hostname 127.0.0.1` and verify sign-in, existing records and financial totals.
+Back up the database before any schema change. This project does not have a tracked Prisma migration history; review schema changes before applying them. The SQL files in `prisma/` are legacy SQL Server-only upgrades and are not compatible with PostgreSQL.
 
-These scripts are manual, additive upgrades, **not an automatically tracked Prisma migration history**. They are not safe to rerun blindly: adding an existing column or table will fail. The current development database already had these upgrades applied during development.
-
-| Upgrade script | Required only when these features are missing |
-| --- | --- |
-| [`add-tenant-active.sql`](prisma/add-tenant-active.sql) | Tenant `active` flag; existing tenants default to active |
-| [`add-invoice-automation.sql`](prisma/add-invoice-automation.sql) | Lease `createdAt` and persisted `AutomationState`; legacy lease timestamps allow the initial historical backfill |
-| [`add-tenant-due-day.sql`](prisma/add-tenant-due-day.sql) | Tenant `dueDay`, copied from existing leases |
-| [`add-password-recovery.sql`](prisma/add-password-recovery.sql) | User recovery-answer hashes, `authVersion` and `RecoveryLimit` |
-| [`add-electricity.sql`](prisma/add-electricity.sql) | Invoice `electricityUnits`, defaulting to zero without changing existing amounts |
-| [`add-electricity-readings.sql`](prisma/add-electricity-readings.sql) | Nullable invoice previous/current readings; existing readings remain unrecorded |
-| [`add-google-auth.sql`](prisma/add-google-auth.sql) | Nullable user password hash and a separate `GoogleAccount` identity table; existing password hashes and records are preserved |
-
-For a legacy installation missing all of these features, review and apply the scripts in the table's order. For a partial upgrade, inspect existing columns and tables in SSMS first.
-
-Example execution, **after backing up and confirming that the corresponding column is absent**:
-
-```powershell
-sqlcmd -S '.\SQLEXPRESS' -E -C -b -d RentEase -i '.\prisma\add-electricity.sql'
-```
-
-Use your actual instance and database. `-b` reports SQL errors as a failing exit status; stop and investigate a failed script rather than continuing blindly.
-
-The tenant due-day upgrade refuses to proceed if one tenant has leases with conflicting due days. Resolve those conflicts deliberately before retrying. Tenants without an existing lease can remain without a due day after this upgrade; set one on **Tenants** before creating a lease.
-
-Do not remove invoices or payments to resolve migration errors. There is no automatic rollback or migration-deployment command supplied for these manual upgrades.
+Switching from SQL Server to PostgreSQL is a database migration, not an application schema update. `db:push` creates or updates schema but does not transfer users, tenants, invoices or other data. Export and migrate existing records separately, then verify relationships and financial totals before switching the application to the PostgreSQL URL.
 
 ## Application guide
 
@@ -332,7 +251,7 @@ Property/unit remains in the tenant summary and applicable filters. Electricity,
 
 ### Rent invoices and automatic generation
 
-- One invoice is allowed per **lease and billing month**; SQL Server enforces the unique `(leaseId, period)` key.
+- One invoice is allowed per **lease and billing month**; the database enforces the unique `(leaseId, period)` key.
 - Manual generation requires the billing month to overlap the lease.
 - Rent is the **full monthly lease amount**, including partial first/last months. Proration is not implemented.
 - Invoice status is derived from amount paid, remaining balance and due date: paid, partially paid, unpaid or overdue.
@@ -349,7 +268,7 @@ Automatic generation uses the **Asia/Kolkata calendar date**:
 
 Important operational limits:
 
-- Keep both the application server and SQL Server running for scheduled generation.
+- Keep both the application server and PostgreSQL running for scheduled generation.
 - The scheduler does not run during `npm.cmd run build`.
 - Starting Next.js directly bypasses the wrapper that enables automation; use the supplied npm scripts.
 - Missed dates after the initial backfill are **not automatically caught up on later days**. Use current-month bulk generation or manual generation.
@@ -441,7 +360,7 @@ In **Settings > Delete account**, select **Delete account** to open the confirma
 
 **Permanently delete account** removes only that landlord's account, Google connection, properties/units, tenants, leases, invoices/payments and expenses in one serializable transaction. Known recovery-attempt records are also removed. Any database failure rolls the deletion back; inconsistent cross-landlord references block deletion rather than removing another landlord's data. Deletion attempts are limited to five per account per 15 minutes.
 
-After deletion, the browser is signed out and other sessions lose access because the landlord no longer exists. **Cancel** does not change data. This cannot be undone; export needed data first. Independent SQL Server backups are not deleted. Removing the RentEase Google connection does not delete the Google account.
+After deletion, the browser is signed out and other sessions lose access because the landlord no longer exists. **Cancel** does not change data. This cannot be undone; export needed data first. Independent PostgreSQL backups are not deleted. Removing the RentEase Google connection does not delete the Google account.
 
 ## Google sign-up and sign-in
 
@@ -507,7 +426,7 @@ This one-time recovery switches the account to Google-only sign-in: the old pass
 
 Unit tests cover verified-profile validation, identity reuse, authoritative-email recovery and credential/session revocation, third-party email protection, concurrent creation/recovery, canonical session IDs, provider configuration, Google-only recovery restrictions, password-confirmed linking, authorization expiry/consumption and session/account isolation.
 
-An opt-in SQL Server smoke test creates uniquely named fixture accounts and removes only those fixtures. Run it against a dedicated test database with the current schema and a private environment file:
+An opt-in PostgreSQL smoke test creates uniquely named fixture accounts and removes only those fixtures. Run it against a dedicated test database with the current schema and a private environment file:
 
 ```powershell
 $env:RENTEASE_GOOGLE_INTEGRATION = '1'
@@ -534,7 +453,7 @@ Use private, hard-to-guess phrases, not public personal facts. Accounts without 
 On **Forgot password**, enter your email, both enrolled answers and a new password. The password must have at least 8 characters and at most 72 UTF-8 bytes.
 
 - Unknown accounts and incorrect answers receive the same failure message.
-- Recovery and enrollment allow five attempts per account per 15-minute window, tracked in SQL Server.
+- Recovery and enrollment allow five attempts per account per 15-minute window, tracked in PostgreSQL.
 - A successful reset invalidates existing sessions and removes the old recovery answers.
 - Sign in with the new password and enroll fresh answers afterward.
 
@@ -542,7 +461,7 @@ Security questions are weaker than verified email recovery or MFA. Do not expose
 
 ### Local administrator recovery
 
-If a password account has neither enrolled recovery answers nor an already-connected Google identity, a trusted administrator with access to this application's local SQL Server can reset its password from the project folder:
+If a password account has neither enrolled recovery answers nor an already-connected Google identity, a trusted administrator with access to this application's configured PostgreSQL database can reset its password from the project folder:
 
 ```powershell
 npm.cmd run account:recover -- --email 'owner@example.com'
@@ -554,7 +473,7 @@ Only the specified existing password account is updated. The reset clears old re
 
 Afterward, sign in with the new password. Open **Settings** to enroll recovery answers and, for a matching verified Google email, use **Connect Google**. This password-confirmed connection also supports non-Gmail Google accounts; later Google sign-in uses the saved identity.
 
-This is an **offline administrator tool**, not a public recovery endpoint. Anyone with its database credentials can administer accounts; keep the project, environment file and SQL Server access restricted.
+This is an **offline administrator tool**, not a public recovery endpoint. Anyone with its database credentials can administer accounts; keep the project, environment file and database access restricted.
 
 ## Commands and development
 
@@ -594,8 +513,8 @@ Use a separate local test account/database for manual billing verification. Do n
 
 | Location | Responsibility |
 | --- | --- |
-| [`prisma/schema.prisma`](prisma/schema.prisma) | SQL Server models, relations and indexes |
-| [`prisma`](prisma) | Manual additive upgrade scripts |
+| [`prisma/schema.prisma`](prisma/schema.prisma) | PostgreSQL models, relations and indexes |
+| [`prisma`](prisma) | Current schema and legacy SQL Server-only upgrade scripts |
 | [`scripts/next-server.mjs`](scripts/next-server.mjs) | Runtime-version check and automation-enabled Next.js startup |
 | [`src/instrumentation.ts`](src/instrumentation.ts) | Scheduler startup hook |
 | [`src/app`](src/app) | Application routes, server actions, authentication and PDF endpoint |
@@ -617,20 +536,18 @@ Check `node --version` in the same terminal used to start or build. Select Node 
 
 Use `npm.cmd`. Changing the machine-wide execution policy is not necessary.
 
-### SQL Server cannot be reached / Prisma `P1001`
+### PostgreSQL cannot be reached / Prisma `P1001`
 
-- Verify the SQL Server service is running.
-- Confirm TCP/IP is enabled and the instance was restarted after configuration changes.
-- Recheck the listening port, especially after a dynamic-port restart.
-- Test the explicit TCP connection, not just a named-instance shared-memory connection.
-- Check firewall rules where relevant and confirm the application's Windows account or SQL login has database access.
-- Review `.env` for the correct host, port and dedicated database.
+- Verify the PostgreSQL service is running and the database exists.
+- Check the host, port, database name and credentials in `DATABASE_URL`.
+- Confirm the database accepts connections from the application host and that firewall rules allow the connection.
+- Ensure the configured database user has permission to read, write and apply the reviewed schema changes.
 
 Do not post an unredacted `DATABASE_URL` when requesting help.
 
-### Login failure or SQL certificate errors
+### Database authentication or TLS errors
 
-For SQL authentication, verify the login, authentication mode and database mapping. For integrated authentication, verify the account running Node.js. For a local self-signed certificate, the documented local trust setting may be needed; use a trusted certificate for deployment.
+Verify the PostgreSQL username, password, database name and TLS settings in the hosting provider and connection URL. Use a trusted server certificate for production.
 
 ### Missing table/column or stale Prisma Client
 
@@ -673,7 +590,7 @@ Check `NEXTAUTH_URL`, the browser host/port and the secret, then restart after e
 
 ### Automatic invoices do not appear
 
-Check the server terminal for scheduler errors and confirm SQL Server is reachable. Use the supplied npm start/dev scripts, verify the tenant due day and lease dates, and compare against today's Asia/Kolkata date. A build alone does not run automation. For missed dates, use the documented bulk/manual generation paths.
+Check the server terminal for scheduler errors and confirm PostgreSQL is reachable. Use the supplied npm start/dev scripts, verify the tenant due day and lease dates, and compare against today's Asia/Kolkata date. A build alone does not run automation. For missed dates, use the documented bulk/manual generation paths.
 
 ### Electricity previous reading is disabled
 
@@ -699,12 +616,12 @@ Next.js can warn that it ignored a `package-lock.json` in a parent/home director
 
 ### Backups and local operations
 
-- Back up the dedicated SQL Server database before upgrades and regularly during use. SSMS database **Tasks > Back Up** supports a full backup.
+- Back up the dedicated PostgreSQL database before upgrades and regularly during use. Use PostgreSQL backup tools such as `pg_dump` and verify recovery with `pg_restore` against a separate test database.
 - Verify backups by restoring to a separate test database, not over the active database.
 - Store private `.env` configuration securely and separately from source control.
 - The repository ignores `.env`, `.env.local`, `node_modules` and `.next`. Check new files before committing; an ignore rule does not protect secrets pasted into another file.
 - Database records persist across normal application restarts. Do not delete/reset the database as a routine startup step.
-- Keep SQL Server and the Node.js process available for automation. The supplied server commands do not install a Windows service.
+- Keep PostgreSQL and the Node.js process available for automation. The supplied server commands do not install a system service.
 - Keep diagnostics local and redact credentials, secrets, tenant personal information and financial records before sharing.
 
 ### Current limitations
@@ -724,6 +641,6 @@ Reports are basic database-backed summaries, not downloadable financial statemen
 
 ### Before production
 
-Do not expose this local starter publicly until deployment security and abuse protection are completed. Plan for stronger authentication/recovery, authorization testing, reviewed migrations, backup/restore procedures, a reliable always-on scheduler, SQL Server concurrency/integration tests, observability, an accessibility review and secure HTTPS/certificate configuration.
+Do not expose this local starter publicly until deployment security and abuse protection are completed. Plan for stronger authentication/recovery, authorization testing, reviewed migrations, backup/restore procedures, a reliable always-on scheduler, PostgreSQL concurrency/integration tests, observability, an accessibility review and secure HTTPS/certificate configuration.
 
 Dependency advisories change over time. Run `npm.cmd audit` and `npm.cmd audit --omit=dev` against the current lockfile before deployment; do not treat a past clean runtime audit as a permanent guarantee. Review compatible updates deliberately rather than applying forced dependency upgrades blindly.

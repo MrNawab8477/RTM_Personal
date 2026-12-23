@@ -3,13 +3,13 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlserver"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
   id           String     @id @default(cuid()) @db.VarChar(30)
-  name         String     @db.NVarChar(100)
+  name         String     @db.VarChar(100)
   email        String     @unique @db.VarChar(254)
   passwordHash String?    @db.VarChar(100)
   recoveryAnswer1Hash String? @db.VarChar(100)
@@ -40,9 +40,9 @@ model RecoveryLimit {
 model Property {
   id        String    @id @default(cuid()) @db.VarChar(30)
   ownerId   String    @db.VarChar(30)
-  name      String    @db.NVarChar(150)
-  address   String    @db.NVarChar(500)
-  type      String    @db.NVarChar(50)
+  name      String    @db.VarChar(150)
+  address   String    @db.VarChar(500)
+  type      String    @db.VarChar(50)
   createdAt DateTime  @default(now())
   owner     User      @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   units     Unit[]
@@ -54,7 +54,7 @@ model Property {
 model Unit {
   id         String   @id @default(cuid()) @db.VarChar(30)
   propertyId String   @db.VarChar(30)
-  name       String   @db.NVarChar(100)
+  name       String   @db.VarChar(100)
   property   Property @relation(fields: [propertyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   leases     Lease[]
 
@@ -64,9 +64,9 @@ model Unit {
 model Tenant {
   id        String   @id @default(cuid()) @db.VarChar(30)
   ownerId   String   @db.VarChar(30)
-  name      String   @db.NVarChar(150)
+  name      String   @db.VarChar(150)
   email     String?  @db.VarChar(254)
-  phone     String?  @db.NVarChar(50)
+  phone     String?  @db.VarChar(50)
   dueDay    Int?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -125,7 +125,7 @@ model Payment {
   invoiceId String   @db.VarChar(30)
   amount    Decimal  @db.Decimal(19, 2)
   paidAt    DateTime @db.Date
-  method    String   @db.NVarChar(50)
+  method    String   @db.VarChar(50)
   createdAt DateTime @default(now())
   invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -136,10 +136,10 @@ model Expense {
   id         String   @id @default(cuid()) @db.VarChar(30)
   ownerId    String   @db.VarChar(30)
   propertyId String   @db.VarChar(30)
-  category   String   @db.NVarChar(50)
+  category   String   @db.VarChar(50)
   amount     Decimal  @db.Decimal(19, 2)
   date       DateTime @db.Date
-  note       String?  @db.NVarChar(500)
+  note       String?  @db.VarChar(500)
   owner      User     @relation(fields: [ownerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   property   Property @relation(fields: [propertyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 

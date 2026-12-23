@@ -14,7 +14,7 @@ const recoveryEmail = `recovery-${fixture}@gmail.com`;
 const recoveryGoogleId = `rentease-recovery-test-${fixture}`;
 let recoveryOwnerId: string | undefined;
 
-describe.skipIf(process.env.RENTEASE_GOOGLE_INTEGRATION !== "1")("Google SQL Server persistence", () => {
+describe.skipIf(process.env.RENTEASE_GOOGLE_INTEGRATION !== "1")("Google PostgreSQL persistence", () => {
   afterAll(async () => {
     try {
       if (recoveryOwnerId) await db.tenant.deleteMany({ where: { ownerId: recoveryOwnerId } });

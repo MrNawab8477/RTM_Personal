@@ -104,7 +104,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
       if (error instanceof RecoveryCommandError) console.error(error.message);
       else {
         const code = error instanceof Prisma.PrismaClientKnownRequestError ? ` (${error.code})` : "";
-        console.error(`Local recovery failed${code}. Check SQL Server connectivity and database permissions.`);
+        console.error(`Local recovery failed${code}. Check PostgreSQL connectivity and database permissions.`);
       }
       process.exitCode = 1;
     }

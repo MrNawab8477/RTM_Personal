@@ -33,7 +33,7 @@ function snapshot(id: string) {
   } });
 }
 
-describe.skipIf(process.env.RENTEASE_ACCOUNT_INTEGRATION !== "1")("Account deletion SQL Server persistence", () => {
+describe.skipIf(process.env.RENTEASE_ACCOUNT_INTEGRATION !== "1")("Account deletion PostgreSQL persistence", () => {
   afterAll(async () => {
     try {
       if (owners.length) {
