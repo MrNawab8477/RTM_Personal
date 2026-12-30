@@ -2,8 +2,6 @@ node_modules
 .next
 .env
 .env.local
-.env.production
-.env.production.local
 coverage
 *.tsbuildinfo
 next-env.d.ts

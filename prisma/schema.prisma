@@ -54,7 +54,7 @@ model Property {
 model Unit {
   id         String   @id @default(cuid()) @db.VarChar(30)
   propertyId String   @db.VarChar(30)
-  name      String   @db.VarChar(100)
+  name       String   @db.NVarChar(100)
   property   Property @relation(fields: [propertyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   leases     Lease[]
 

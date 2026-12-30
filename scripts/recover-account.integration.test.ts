@@ -9,7 +9,7 @@ const email = `admin-recovery-${randomUUID()}@example.invalid`;
 const googleId = `admin-recovery-${randomUUID()}`;
 let ownerId: string | undefined;
 
-describe.skipIf(process.env.RENTEASE_RECOVERY_INTEGRATION !== "1")("Local administrator SQL Server recovery", () => {
+describe.skipIf(process.env.RENTEASE_RECOVERY_INTEGRATION !== "1")("Local administrator PostgreSQL recovery", () => {
   afterAll(async () => {
     try {
       if (ownerId) {

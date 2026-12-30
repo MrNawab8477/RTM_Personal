@@ -64,7 +64,7 @@ it("propagates database failures and closes the connection", async () => {
   expect(mocks.disconnect).toHaveBeenCalledOnce();
 });
 
-it("shows command help without requesting credentials or accessing SQL Server", () => {
+it("shows command help without requesting credentials or accessing the database", () => {
   const output = execFileSync(process.execPath, [resolve("scripts\\recover-account.mjs"), "--help"], { encoding: "utf8" });
   expect(output).toContain("Passwords are entered privately");
 });

@@ -5,7 +5,7 @@
   "engines": { "node": ">=22.12" },
   "scripts": {
     "dev": "node scripts/next-server.mjs dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "node scripts/next-server.mjs start",
     "lint": "eslint .",
     "test": "vitest run",
