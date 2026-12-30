@@ -9,6 +9,8 @@ import { groupTenantInvoices, invoiceFilterRow, type TenantInvoiceRecord } from 
 import type { FilterValues } from "@/lib/table-filters";
 import { TableFilterControls } from "./table-filter-controls";
 import { electricityCharge, electricityRate } from "@/lib/electricity";
+import { invoiceExportSheets } from "@/lib/table-export";
+import { ExportButton } from "./export-button";
 
 const detailColumns = ["TENANT", "PROPERTY / UNIT", "MONTH", "DUE", "AMOUNT", "BALANCE", "STATUS"];
 
@@ -32,6 +34,7 @@ export function TenantInvoiceTable({ invoices, currency, controls = true, empty,
     {filters.from && filters.to && filters.from > filters.to && <p className="notice error" role="alert">The start date must not be after the end date.</p>}
     <p className="hint table-count" role="status">{groups.length} tenants · {groups.reduce((total, group) => total + group.invoices.length, 0)} invoices</p>
     <p className="hint table-count">Totals and expanded details include matching invoices only. Expand a tenant to see each monthly due.</p>
+    <ExportButton sheets={invoiceExportSheets(groups, currency, variant)} filename={`${variant === "electricity" ? "electricity" : "tenant"}-invoices.xlsx`} disabled={!groups.length} />
     {!groups.length ? <div className="empty"><p>{invoices.length ? "No invoices match these filters." : empty}</p></div> :
       <div className="table-wrap"><table className="tenant-invoice-table"><thead><tr><th>DETAILS</th><th>TENANT</th><th>PROPERTY / UNIT</th><th>INVOICES</th>{variant === "electricity" && <><th>UNITS USED</th><th>ELECTRICITY</th></>}<th>{variant === "electricity" ? "TOTAL BILL" : "TOTAL AMOUNT"}</th><th>PAID</th><th>OUTSTANDING</th></tr></thead><tbody>
         {groups.map((group) => {

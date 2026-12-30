@@ -302,6 +302,7 @@ The workspace indicator is a visual treatment, not a database-health monitor. An
 
 - Tables support relevant search, property/unit, status, category, month, method or date filters, with clear/reset controls.
 - Table filters operate independently. Lease date filters select overlapping rental terms.
+- Use **Export Excel** on a table to download its matching rows as an `.xlsx` file. Exports follow active filters, omit action buttons and preserve displayed values as text. Grouped invoice exports contain tenant summaries and all matching invoice details on separate sheets, including collapsed details. The export button is disabled when no rows match.
 - Dashboard and Reports financial filters also affect matching financial summaries.
 - Invoice filters use billing month and due date; receipts and expenses use transaction dates.
 - Cash flow uses the selected month, or the current month by default.
@@ -714,7 +715,7 @@ Implemented editing, table search/filtering, tenant deactivation, invoice PDFs a
 - Admin/tenant roles, tenant portal, verification of locally registered email addresses, MFA or login rate limiting.
 - Verified email password recovery, reminders, scheduled notifications or email delivery.
 - Maintenance workflows, agreements, document uploads or external storage integrations.
-- Separate payment receipts, Excel import/export, downloadable PDF reports or bulk PDF export.
+- Separate payment receipts, Excel import, downloadable PDF reports or bulk PDF export.
 - Charts, a cross-application global search, dark mode or seed data.
 - Prorated rent, configurable electricity tariffs, advance-payment credit or currency conversion.
 - A general property/lease archive/delete workflow or an audit trail.
@@ -727,3 +728,6 @@ Reports are basic database-backed summaries, not downloadable financial statemen
 Do not expose this local starter publicly until deployment security and abuse protection are completed. Plan for stronger authentication/recovery, authorization testing, reviewed migrations, backup/restore procedures, a reliable always-on scheduler, SQL Server concurrency/integration tests, observability, an accessibility review and secure HTTPS/certificate configuration.
 
 Dependency advisories change over time. Run `npm.cmd audit` and `npm.cmd audit --omit=dev` against the current lockfile before deployment; do not treat a past clean runtime audit as a permanent guarantee. Review compatible updates deliberately rather than applying forced dependency upgrades blindly.
+
+### Database Table Migration
+node --env-file=.env.local node_modules/prisma/build/index.js db push
